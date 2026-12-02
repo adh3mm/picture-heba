@@ -32,7 +32,6 @@ const N=P.length;
 const tx=new Float32Array(N),ty=new Float32Array(N),rad=new Float32Array(N);
 const sx=new Float32Array(N),sy=new Float32Array(N),fa=new Float32Array(N),fb=new Float32Array(N),dl=new Float32Array(N),dl2=new Float32Array(N),ph=new Float32Array(N);
 let W=1,H=1,CX=0,CY=0,R=1,CWD=7,CHD=9,DPR=1;
-const pc=document.createElement("canvas"), pg=pc.getContext("2d");
 const DOT="rgba(226,236,255,0.95)";
 for(let i=0;i<N;i++){
   const u=Math.random()*2-1, a=Math.random()*6.2832, q=Math.sqrt(1-u*u);
@@ -40,8 +39,23 @@ for(let i=0;i<N;i++){
   fb[i]=u;
   dl[i]=Math.random()*700; dl2[i]=Math.random()*700; ph[i]=Math.random()*6.28;
 }
+function drawStatic(){
+  window.__done=true;
+  try{
+    g.globalCompositeOperation="source-over"; g.globalAlpha=1;
+    g.clearRect(0,0,cv.width,cv.height);
+    g.fillStyle=DOT; g.beginPath();
+    for(let i=0;i<N;i++){g.moveTo(tx[i]+rad[i],ty[i]); g.arc(tx[i],ty[i],rad[i],0,6.2832);}
+    g.fill();
+    g.fillStyle="rgba(255,255,255,0.5)"; g.beginPath();
+    for(let i=0;i<N;i++){ if(P[i].cov<0.3) continue; g.moveTo(tx[i]+rad[i]*0.62,ty[i]); g.arc(tx[i],ty[i],rad[i]*0.62,0,6.2832);}
+    g.fill();
+  }catch(e){
+    try{g.globalCompositeOperation="source-over"; g.fillStyle=DOT; for(let i=0;i<N;i++){g.fillRect(tx[i]-rad[i],ty[i]-rad[i],rad[i]*2,rad[i]*2);}}catch(e2){}
+  }
+}
 function layout(){
-  DPR=Math.min(3,Math.max(1,window.devicePixelRatio||1));
+  DPR=Math.min(2,Math.max(1,window.devicePixelRatio||1));
   const vw=innerWidth, vh=innerHeight, wide=vw>=760;
   const maxW=vw*(wide?0.86:0.94), maxH=vh*(wide?0.58:0.44);
   let cellW=maxW/COLS, cellH=cellW*9/7;
@@ -57,18 +71,7 @@ function layout(){
     rad[i]=cw*(0.22+0.30*(P[i].cov/0.58));
     if(sx[i]===0&&sy[i]===0){sx[i]=Math.random()*W; sy[i]=Math.random()*H;}
   }
-  // the finished portrait is rendered once, then blitted: one draw per frame on phones
-  pc.width=W; pc.height=H;
-  pg.clearRect(0,0,W,H);
-  pg.globalCompositeOperation="lighter";
-  pg.fillStyle=DOT;
-  pg.beginPath();
-  for(let i=0;i<N;i++){pg.moveTo(tx[i]+rad[i],ty[i]); pg.arc(tx[i],ty[i],rad[i],0,6.2832);}
-  pg.fill();
-  pg.fillStyle="rgba(255,255,255,0.5)";
-  pg.beginPath();
-  for(let i=0;i<N;i++){ if(P[i].cov<0.3) continue; pg.moveTo(tx[i]+rad[i]*0.62,ty[i]); pg.arc(tx[i],ty[i],rad[i]*0.62,0,6.2832);}
-  pg.fill();
+  if(window.__done) drawStatic();
 }
 layout();
 let rz=0; addEventListener("resize",function(){clearTimeout(rz); rz=setTimeout(layout,150);});
@@ -82,9 +85,13 @@ function boom(){const x=innerWidth*(0.12+Math.random()*0.76), y=innerHeight*(0.1
 let last=0, start0=0;
 const fly=new Array(N*3);
 function frame(now){
+  try{ frameInner(now); }catch(e){ drawStatic(); }
+}
+function frameInner(now){
   if(!start0) start0=now; const el=(window.__el!=null)?window.__el:now-start0, dt=Math.min(40,now-last||16); last=now;
-  g.clearRect(0,0,W,H);
   if(el<T_DONE){
+    g.globalCompositeOperation="source-over"; g.globalAlpha=1;
+    g.clearRect(0,0,W,H);
     const ang=el*0.0016, mt=el-T_SPH;
     g.globalCompositeOperation="lighter";
     g.fillStyle=DOT;
@@ -101,9 +108,7 @@ function frame(now){
     for(let j=0;j<nf*3;j+=3){const r=rad[fly[j]]; g.fillRect(fly[j+1]-r,fly[j+2]-r,r*2,r*2);}
     g.globalCompositeOperation="source-over";
   } else {
-    g.globalAlpha=0.93+0.07*Math.sin(el*0.0022);
-    g.drawImage(pc,0,0);
-    g.globalAlpha=1;
+    if(!window.__done) drawStatic();
   }
   fg.globalCompositeOperation="source-over"; fg.fillStyle="rgba(4,4,8,0.22)"; fg.fillRect(0,0,fx.width,fx.height);
   fg.globalCompositeOperation="lighter";
@@ -116,7 +121,11 @@ function frame(now){
   else {fg.clearRect(0,0,fx.width,fx.height);}
 }
 requestAnimationFrame(frame);
-
+// safety nets: the portrait always ends up drawn and stays drawn
+setTimeout(drawStatic,T_DONE+400);
+setTimeout(drawStatic,T_END+1500);
+document.addEventListener("visibilitychange",function(){ if(!document.hidden && window.__done) drawStatic(); });
+addEventListener("pageshow",function(){ if(window.__done) drawStatic(); });
 const TEXT="أنا حبيت الصورة دي قوي 😭 وحبيت أعملك حاجة تفضل معانا دايمًا أنا عارف إنك بتمرّي بفترة صعبة دلوقتي في الجامعة وإن الدنيا مش أحسن حاجة معاكي بس عايزك تعرفي إني جنبك وهفضل دايمًا جنبك ومتقلقيش خالص بجد إنتي بإذن الله الترم ده هتعدي يروحي  زي مبتعدي دايما  أنا عارف إن الترم ده فيه حاجات كتير صعبة وهنعديها سوا   ان شاء الله  كل ترم كان فيه حاجات صعبة بردو وعديتي يمكن مش للدرجة دي بس إحنا كل مرة بنكبر وبنفهم أكتر وإنتي قدها بجد يحبيبتي وأنا واثق فيكي ومتأكد إنك هتعدي ف كلو وتجيبي grade كويسه نتي بس ذاكري و اعملي اللي عليكي  وسيبيها على ربنا هو مش بيضيع تعب حد بجد ومهما حصل افتكري إني معاكي دايمًا وموجود عشانك ❤️";
 (function(){
   const box=document.getElementById("msg"), p=document.createElement("p"), cur=document.createElement("span");
